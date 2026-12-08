@@ -10,6 +10,7 @@
   const PAGES = {
     board: { render: boardPage },
     flag: { render: flagPage, nav: "board" },
+    segments: { render: segmentsPage },
   };
 
   const state = { meta: null, envs: [], route: null, seq: 0, filter: "", tag: "", editing: false };
@@ -290,6 +291,18 @@
         out.innerHTML = `<span class="variant"><i class="sw ${kind(f, r.variant)}"></i><b>${esc(r.variant)}</b><code>${esc(JSON.stringify(r.value))}</code></span><p>because of ${why}${r.bucket >= 0 ? `, at ${pct(r.bucket)} of the rollout` : ""}.</p>`;
       } catch (e) { out.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     });
+  }
+
+  /* ---------- segments ---------- */
+  async function segmentsPage() {
+    const segs = await api("/api/segments");
+    const cards = segs.map((s) => `<section class="panel"><div class="title"><h1>${esc(s.name || s.key)}</h1><code>${esc(s.key)}</code></div>
+        ${s.description ? `<p class="sub">${esc(s.description)}</p>` : ""}
+        <h2>Always in</h2><p>${s.included && s.included.length ? s.included.map((k) => `<code>${esc(k)}</code>`).join(", ") : '<span class="sub">nobody listed</span>'}</p>
+        ${s.excluded && s.excluded.length ? `<h2>Never in</h2><p>${s.excluded.map((k) => `<code>${esc(k)}</code>`).join(", ")}</p>` : ""}
+        <h2>Also anyone whose</h2>${s.rules && s.rules.length ? `<ul class="rules">${s.rules.map((r) => `<li><div class="if">${r.map(condText).join(" and ")}</div></li>`).join("")}</ul>` : '<p class="sub">no rules</p>'}
+        <p class="sub">version ${s.version} · changed ${esc(ago(s.updated))}</p></section>`).join("");
+    return `<div class="head"><div><h1>Segments</h1><p class="sub">Groups of users that rules can name.</p></div></div><div class="cards">${cards || '<p class="empty">No segments yet.</p>'}</div>`;
   }
 
   /* ---------- start ---------- */
