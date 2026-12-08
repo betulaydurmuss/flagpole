@@ -223,6 +223,51 @@ func test(op, have, want string) bool {
 			return a > b
 		}
 		return a >= b
+	case "version_lt", "version_gte":
+		a, ok1 := parseVersion(have)
+		b, ok2 := parseVersion(want)
+		if !ok1 || !ok2 {
+			return false
+		}
+		cmp := compareVersions(a, b)
+		if op == "version_lt" {
+			return cmp < 0
+		}
+		return cmp >= 0
 	}
 	return false
+}
+
+// parseVersion reads 1, 1.2 or 1.2.3, with an optional leading v and
+// anything after a '-' or '+' ignored.
+func parseVersion(s string) ([3]int, bool) {
+	var v [3]int
+	s = strings.TrimPrefix(strings.TrimSpace(s), "v")
+	if i := strings.IndexAny(s, "-+"); i >= 0 {
+		s = s[:i]
+	}
+	parts := strings.Split(s, ".")
+	if len(parts) == 0 || len(parts) > 3 || s == "" {
+		return v, false
+	}
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 {
+			return v, false
+		}
+		v[i] = n
+	}
+	return v, true
+}
+
+func compareVersions(a, b [3]int) int {
+	for i := range a {
+		switch {
+		case a[i] < b[i]:
+			return -1
+		case a[i] > b[i]:
+			return 1
+		}
+	}
+	return 0
 }
