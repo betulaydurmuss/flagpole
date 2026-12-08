@@ -81,6 +81,11 @@ func New(opt Options) *Server {
 	s.mux.Handle("GET /api/audit", s.guard(s.audit))
 	s.mux.Handle("POST /api/try", s.guard(s.try))
 	s.mux.Handle("GET /api/stream", s.guard(s.stream))
+	// SDKs.
+	s.mux.Handle("GET /sdk/v1/snapshot", s.sdk(s.snapshot))
+	s.mux.Handle("GET /sdk/v1/stream", s.sdk(s.sdkStream))
+	s.mux.Handle("POST /sdk/v1/evaluate", s.sdk(s.evaluate))
+	s.mux.Handle("POST /sdk/v1/usage", s.sdk(s.usage))
 	s.mux.Handle("GET /", uiHandler())
 	return s
 }
@@ -129,6 +134,20 @@ func (s *Server) action(h http.HandlerFunc) http.HandlerFunc {
 		}
 		h(w, r)
 	}
+}
+
+// sdk checks an SDK key and passes its environment on.
+func (s *Server) sdk(h func(http.ResponseWriter, *http.Request, string)) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		env, ok := s.st.EnvBySDKKey(bearer(r))
+		if !ok {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="flagpole-sdk"`)
+			writeError(w, http.StatusUnauthorized, "missing or unknown SDK key")
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		h(w, r, env.Key)
+	})
 }
 
 func actor(r *http.Request) string {
@@ -324,9 +343,70 @@ func (s *Server) try(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, flag.Evaluate(f, body.Env, body.User, snap.Segments))
 }
 
+func (s *Server) snapshot(w http.ResponseWriter, r *http.Request, env string) {
+	snap, err := s.st.Snapshot(env)
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	tag := `"` + strconv.Itoa(snap.Version) + `"`
+	w.Header().Set("ETag", tag)
+	if r.Header.Get("If-None-Match") == tag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	writeJSON(w, http.StatusOK, snap)
+}
+
+func (s *Server) evaluate(w http.ResponseWriter, r *http.Request, env string) {
+	var body struct {
+		User  flag.User `json:"user"`
+		Flags []string  `json:"flags,omitempty"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if body.User.Key == "" {
+		writeError(w, http.StatusBadRequest, "the user needs a key")
+		return
+	}
+	res, err := s.st.Evaluate(env, body.User, body.Flags)
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// usage takes evaluation counts from SDKs that evaluate on their own.
+func (s *Server) usage(w http.ResponseWriter, r *http.Request, env string) {
+	var body struct {
+		Counts map[string]map[string]int `json:"counts"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	now := s.opt.Now()
+	n := 0
+	for f, byVariant := range body.Counts {
+		for v, c := range byVariant {
+			if c > 0 && c < 1e9 && len(f) <= 64 && len(v) <= 64 {
+				s.st.Usage().Count(f, env, v, now, c)
+				n += c
+			}
+		}
+	}
+	writeJSON(w, http.StatusAccepted, map[string]int{"counted": n})
+}
+
 // stream tells the panel about every change.
 func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 	s.events(w, r, "")
+}
+
+// sdkStream tells an SDK when to fetch a new snapshot.
+func (s *Server) sdkStream(w http.ResponseWriter, r *http.Request, env string) {
+	s.events(w, r, env)
 }
 
 func (s *Server) events(w http.ResponseWriter, r *http.Request, env string) {
