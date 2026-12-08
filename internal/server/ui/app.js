@@ -173,7 +173,7 @@
       </tr>`).join("");
     return `<div class="head"><div><h1>${archived ? "Archived flags" : "Flags"}</h1><p class="sub">${shown.length} of ${rows.length} · <a href="#/${archived ? "" : "?archived=1"}">${archived ? "back to the live ones" : "archived ones"}</a></p></div>
         <div class="tools"><input type="search" id="filter" placeholder="Filter" aria-label="Filter flags">${tags.map((t) => `<span class="chip${t === state.tag ? " on" : ""}" data-tag="${esc(t)}">${esc(t)}</span>`).join("")}</div></div>
-      ${shown.length ? `<table class="board"><thead><tr><th>Flag</th>${head}<th class="hide-sm">Served, 24 h</th></tr></thead><tbody>${body}</tbody></table>` : `<p class="empty">No flags${state.filter || state.tag ? " match" : " yet"}.</p>`}`;
+      ${shown.length ? `<table class="board"><thead><tr><th>Flag</th>${head}<th class="hide-sm">Last 24 h</th></tr></thead><tbody>${body}</tbody></table>` : `<p class="empty">No flags${state.filter || state.tag ? " match" : " yet"}.</p>`}`;
   }
   async function toggle(sw) {
     const on = sw.getAttribute("aria-checked") !== "true";
