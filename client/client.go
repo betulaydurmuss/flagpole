@@ -59,6 +59,7 @@ type Client struct {
 	cmu    sync.Mutex
 	cancel context.CancelFunc
 	done   chan struct{}
+	close  sync.Once
 }
 
 // New fetches the flags and starts following changes. It fails if the
@@ -89,11 +90,13 @@ func New(ctx context.Context, baseURL, sdkKey string, opts ...Options) (*Client,
 
 // Close stops following changes and sends the last usage counts.
 func (c *Client) Close() {
-	c.cancel()
-	<-c.done
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_ = c.report(ctx)
+	c.close.Do(func() {
+		c.cancel()
+		<-c.done
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = c.report(ctx)
+	})
 }
 
 // Version is the version of the flags in hand.
