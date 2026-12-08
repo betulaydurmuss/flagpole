@@ -1,0 +1,21 @@
+# Keeps flags in a named volume. The container listens on all of its own
+# interfaces, but the panel and the SDK API are published on the host's
+# loopback only; put a TLS proxy in front to reach them from elsewhere.
+services:
+  flagpole:
+    build:
+      context: ..
+    image: flagpole:local
+    command: ["serve", "-addr", "0.0.0.0:8753", "-listen-any", "-data", "/data"]
+    environment:
+      FLAGPOLE_TOKEN: ${FLAGPOLE_TOKEN:-change-me}
+    volumes:
+      - flags:/data
+    ports:
+      - "127.0.0.1:8753:8753"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  flags:
