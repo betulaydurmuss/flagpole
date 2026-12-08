@@ -4,6 +4,7 @@
 package demo
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -220,4 +221,25 @@ func user(rng *rand.Rand) map[string]any {
 		attrs["email"] = fmt.Sprintf("customer%d@mail.example", rng.IntN(100000))
 	}
 	return attrs
+}
+
+// Traffic evaluates flags for invented users until ctx is done, as the
+// shop's servers would.
+func Traffic(ctx context.Context, st *store.Store, seed uint64) {
+	rng := rand.New(rand.NewPCG(seed, seed+3)) //nolint:gosec // invented traffic
+	t := time.NewTicker(150 * time.Millisecond)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		u := flag.User{Key: fmt.Sprintf("u-%d", 1000+rng.IntN(9000)), Attrs: user(rng)}
+		env := "prod"
+		if rng.IntN(10) == 0 {
+			env = "staging"
+		}
+		_, _ = st.Evaluate(env, u, nil)
+	}
 }
