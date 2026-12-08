@@ -74,6 +74,7 @@ func New(opt Options) *Server {
 	s.mux.Handle("GET /api/flags/{key}", s.guard(s.flag))
 	s.mux.Handle("PUT /api/flags/{key}", s.guard(s.action(s.update)))
 	s.mux.Handle("POST /api/flags/{key}/toggle", s.guard(s.action(s.toggle)))
+	s.mux.Handle("POST /api/flags/{key}/archive", s.guard(s.action(s.archive)))
 	s.mux.Handle("GET /api/stream", s.guard(s.stream))
 	s.mux.Handle("GET /", uiHandler())
 	return s
@@ -244,6 +245,24 @@ func (s *Server) toggle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	got, err := s.st.Toggle(r.PathValue("key"), body.Env, body.On, actor(r))
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, got)
+}
+
+func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Archived bool `json:"archived"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	got, err := s.st.UpdateFlag(r.PathValue("key"), 0, actor(r), func(f *flag.Flag) error {
+		f.Archived = body.Archived
+		return nil
+	})
 	if err != nil {
 		storeError(w, err)
 		return
