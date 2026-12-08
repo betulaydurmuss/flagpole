@@ -199,7 +199,9 @@ func (c *Client) follow(ctx context.Context) error {
 		switch {
 		case strings.HasPrefix(line, "event: "):
 			event = strings.TrimPrefix(line, "event: ")
-		case strings.HasPrefix(line, "data: ") && event == "change":
+		case strings.HasPrefix(line, "data: ") && (event == "change" || event == "hello"):
+			// hello carries the version at connect time, which catches a
+			// change made before the stream was up.
 			var ch struct {
 				Version int `json:"version"`
 			}
