@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bufio"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -189,4 +190,30 @@ func TestReadOnly(t *testing.T) {
 	if _, b, _ := f.do(t, "GET", "/api/meta", "", nil); !strings.Contains(b, `"read_only":true`) {
 		t.Fatal(b)
 	}
+}
+
+func TestStreams(t *testing.T) {
+	f := setup(t, Options{})
+	req, _ := http.NewRequest("GET", f.srv.URL+"/sdk/v1/stream", nil)
+	req.Header.Set("Authorization", "Bearer "+f.sdk)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	sc := bufio.NewScanner(resp.Body)
+	for sc.Scan() {
+		if sc.Text() == "event: hello" {
+			break
+		}
+	}
+	if _, err := f.st.Toggle("new-checkout", "prod", false, "ada"); err != nil {
+		t.Fatal(err)
+	}
+	for sc.Scan() {
+		if strings.HasPrefix(sc.Text(), "data:") && strings.Contains(sc.Text(), `"key":"new-checkout"`) {
+			return
+		}
+	}
+	t.Fatal("no change event")
 }
