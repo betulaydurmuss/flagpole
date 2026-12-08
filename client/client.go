@@ -275,7 +275,7 @@ func (c *Client) Evaluate(key string, u User) Result {
 // a bool.
 func (c *Client) Bool(key string, u User, def bool) bool {
 	var v bool
-	if json.Unmarshal(c.Evaluate(key, u).Value, &v) != nil {
+	if !decode(c.Evaluate(key, u).Value, &v) {
 		return def
 	}
 	return v
@@ -284,7 +284,7 @@ func (c *Client) Bool(key string, u User, def bool) bool {
 // String returns a string flag's value, or def.
 func (c *Client) String(key string, u User, def string) string {
 	var v string
-	if json.Unmarshal(c.Evaluate(key, u).Value, &v) != nil {
+	if !decode(c.Evaluate(key, u).Value, &v) {
 		return def
 	}
 	return v
@@ -293,7 +293,7 @@ func (c *Client) String(key string, u User, def string) string {
 // Number returns a number flag's value, or def.
 func (c *Client) Number(key string, u User, def float64) float64 {
 	var v float64
-	if json.Unmarshal(c.Evaluate(key, u).Value, &v) != nil {
+	if !decode(c.Evaluate(key, u).Value, &v) {
 		return def
 	}
 	return v
@@ -301,8 +301,12 @@ func (c *Client) Number(key string, u User, def float64) float64 {
 
 // JSON decodes a flag's value into v and tells whether it could.
 func (c *Client) JSON(key string, u User, v any) bool {
-	raw := c.Evaluate(key, u).Value
-	if string(raw) == "null" {
+	return decode(c.Evaluate(key, u).Value, v)
+}
+
+// decode reads a value; null, which an unknown flag gives, does not count.
+func decode(raw json.RawMessage, v any) bool {
+	if len(raw) == 0 || string(raw) == "null" {
 		return false
 	}
 	return json.Unmarshal(raw, v) == nil
