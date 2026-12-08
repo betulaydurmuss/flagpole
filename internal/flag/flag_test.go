@@ -2,6 +2,8 @@ package flag
 
 import (
 	"encoding/json"
+	"fmt"
+	"math"
 	"strings"
 	"testing"
 )
@@ -68,6 +70,50 @@ func TestEvaluate(t *testing.T) {
 	f.Archived = true
 	if r := Evaluate(f, "prod", User{Key: "u-1"}, segs); r.Reason != ReasonArchived {
 		t.Errorf("archived: %+v", r)
+	}
+}
+
+func TestRollout(t *testing.T) {
+	f := checkout()
+	on := 0
+	const n = 20000
+	for i := range n {
+		r := Evaluate(f, "prod", User{Key: fmt.Sprintf("user-%d", i)}, nil)
+		if r.Bucket < 0 || r.Bucket >= 100000 {
+			t.Fatalf("bucket %d", r.Bucket)
+		}
+		if r.Variant == "on" {
+			on++
+		}
+		// The same user always gets the same answer.
+		if again := Evaluate(f, "prod", User{Key: fmt.Sprintf("user-%d", i)}, nil); again.Variant != r.Variant {
+			t.Fatal("not sticky")
+		}
+	}
+	if share := float64(on) / n; math.Abs(share-0.25) > 0.015 {
+		t.Fatalf("on for %.3f of users, want 0.25", share)
+	}
+	// Raising the rollout only adds users: everyone who had it keeps it.
+	before := map[string]bool{}
+	for i := range 2000 {
+		k := fmt.Sprintf("user-%d", i)
+		before[k] = Evaluate(f, "prod", User{Key: k}, nil).Variant == "on"
+	}
+	f.Envs["prod"].Fallthrough.Rollout = []Weight{{"on", 60000}, {"off", 40000}}
+	for k, had := range before {
+		if had && Evaluate(f, "prod", User{Key: k}, nil).Variant != "on" {
+			t.Fatalf("%s lost the feature when the rollout grew", k)
+		}
+	}
+	// Bucketing by another attribute keeps a whole company together.
+	f.Envs["prod"].Fallthrough.By = "company"
+	a := Evaluate(f, "prod", User{Key: "a", Attrs: map[string]any{"company": "acme"}}, nil)
+	b := Evaluate(f, "prod", User{Key: "b", Attrs: map[string]any{"company": "acme"}}, nil)
+	if a.Bucket != b.Bucket {
+		t.Fatal("same company, different buckets")
+	}
+	if Bucket("one", "u") == Bucket("two", "u") && Bucket("one", "v") == Bucket("two", "v") {
+		t.Fatal("flags share buckets")
 	}
 }
 
