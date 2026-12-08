@@ -90,6 +90,21 @@
   }
   const readOnly = () => state.meta && state.meta.read_only;
 
+  /* ---------- live updates ---------- */
+  function listen() {
+    const es = new EventSource("/api/stream" + (token ? "?token=" + encodeURIComponent(token) : ""));
+    es.addEventListener("change", (e) => {
+      const c = JSON.parse(e.data);
+      const r = state.route;
+      if (!r) return;
+      if (r.page === "flag" && state.editing) {
+        if (c.key === r.key) toast("This flag was just changed elsewhere; your edit will be refused until you reload.", true);
+        return;
+      }
+      if (r.page === "board" || r.page === "history" || (r.page === "flag" && c.key === r.key) || (r.page === "segments" && c.kind === "segment")) render(true);
+    });
+  }
+
   /* ---------- router ---------- */
   function parse() {
     const h = location.hash.replace(/^#\/?/, "");
@@ -286,6 +301,7 @@
       pageEl.innerHTML = `<p class="err">${esc(e.message)}</p>`;
       return;
     }
+    listen();
     render();
   }
   start();
