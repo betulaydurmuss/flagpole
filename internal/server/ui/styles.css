@@ -168,6 +168,7 @@ pre.snip { background: var(--card); border: 1px solid var(--rule); border-radius
   .page { padding: 20px 16px 50px; }
   .log li { grid-template-columns: 1fr; gap: 2px; }
 }
+.mini i { height: 100%; }
 .panel h2:first-child { margin-top: 0; }
 .log.narrow li { grid-template-columns: 1fr; gap: 2px; }
 .log.narrow .who { display: inline; margin-right: 6px; }
