@@ -173,3 +173,4 @@ pre.snip { background: var(--card); border: 1px solid var(--rule); border-radius
 .log.narrow li { grid-template-columns: 1fr; gap: 2px; }
 .log.narrow .who { display: inline; margin-right: 6px; }
 .log ul li { display: list-item; border: 0; padding: 1px 0; }
+.cards .panel + .panel { margin-top: 0; }
