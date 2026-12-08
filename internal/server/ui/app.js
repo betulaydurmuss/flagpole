@@ -206,7 +206,7 @@
     const peak = Math.max(1, ...hours.map((h) => h.total));
     const cols = hours.map((h) => `<div class="col" title="${esc(when(h.start))}: ${num(h.total)}">${f.variants.map((v) => (h.variants[v.name] ? `<i class="${kind(f, v.name)}" data-h="${h.variants[v.name] / peak}"></i>` : "")).join("")}</div>`).join("");
     const total = hours.reduce((a, h) => a + h.total, 0);
-    const history = f.history.map((e) => `<li><time>${esc(when(e.time))}</time><span><b class="who">${esc(e.actor)}</b>${esc(e.action)}</span><ul>${e.summary.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></li>`).join("");
+    const history = f.history.map((e) => `<li><time>${esc(when(e.time))}</time><span><b class="who">${esc(e.actor)}</b> ${esc(e.action)}</span><ul>${e.summary.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></li>`).join("");
     const editable = { name: f.name, description: f.description, tags: f.tags || [], variants: f.variants, envs: f.envs };
     return `<p class="crumbs"><a href="#/">Flags</a> / ${esc(f.key)}</p>
       <div class="head"><div>
@@ -235,7 +235,7 @@
             <label for="try-key">User key</label><input id="try-key" value="u-1042">
             <label for="try-attrs">Attributes</label><textarea id="try-attrs" spellcheck="false">{"plan": "pro", "email": "someone@mail.example", "country": "TR", "app_version": "4.3.0"}</textarea>
             <button type="button" class="btn" id="try-go">Evaluate in ${esc(env)}</button><div class="out" id="try-out"></div></section>
-          <section class="panel"><h2>History</h2><ul class="log">${history || '<li class="empty">No changes.</li>'}</ul></section>
+          <section class="panel"><h2>History</h2><ul class="log narrow">${history || '<li class="empty">No changes.</li>'}</ul></section>
         </div>
       </div>`;
   }
