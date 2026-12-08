@@ -83,7 +83,7 @@ func str(v any) string {
 // same users differently.
 func Bucket(flagKey, value string) int {
 	h := sha256.Sum256([]byte(flagKey + "\x00" + value))
-	return int(binary.BigEndian.Uint64(h[:8]) % 100000)
+	return int(binary.BigEndian.Uint64(h[:8]) % 100000) //nolint:gosec // below 100000
 }
 
 // Evaluate decides what u gets from f in env. segments resolves
@@ -263,7 +263,7 @@ func parseVersion(s string) ([3]int, bool) {
 		if err != nil || n < 0 {
 			return v, false
 		}
-		v[i] = n
+		v[i] = n //nolint:gosec // at most three parts, checked above
 	}
 	return v, true
 }

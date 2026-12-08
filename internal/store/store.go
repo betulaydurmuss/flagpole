@@ -69,7 +69,7 @@ func Open(dir string, envs []string) (*Store, error) {
 		if err := os.MkdirAll(dir, 0o750); err != nil {
 			return nil, err
 		}
-		b, err := os.ReadFile(filepath.Join(dir, "flags.json"))
+		b, err := os.ReadFile(filepath.Join(dir, "flags.json")) //nolint:gosec // the data directory the user chose
 		switch {
 		case err == nil:
 			if err := json.Unmarshal(b, &s.st); err != nil {

@@ -40,7 +40,9 @@ func main() {
 	})
 	srv := &http.Server{Addr: "127.0.0.1:8090", ReadHeaderTimeout: 5 * time.Second}
 	log.Println("listening on http://127.0.0.1:8090/checkout?user=u-1042")
-	log.Fatal(srv.ListenAndServe())
+	if err := srv.ListenAndServe(); err != nil {
+		log.Println(err)
+	}
 }
 
 func envOr(name, def string) string {

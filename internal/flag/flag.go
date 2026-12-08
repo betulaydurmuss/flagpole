@@ -88,7 +88,7 @@ type Weight struct {
 	Weight  int    `json:"weight"`
 }
 
-// Operators.
+// Ops are the operators a condition can use.
 var Ops = []string{"is", "in", "contains", "starts_with", "ends_with", "matches", "lt", "lte", "gt", "gte", "version_lt", "version_gte", "exists", "in_segment"}
 
 // Segment is a named group of users: listed keys, plus anyone the
