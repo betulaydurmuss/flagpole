@@ -79,6 +79,7 @@ func New(opt Options) *Server {
 	s.mux.Handle("GET /api/segments", s.guard(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, s.st.Segments()) }))
 	s.mux.Handle("PUT /api/segments/{key}", s.guard(s.action(s.putSegment)))
 	s.mux.Handle("GET /api/audit", s.guard(s.audit))
+	s.mux.Handle("POST /api/try", s.guard(s.try))
 	s.mux.Handle("GET /api/stream", s.guard(s.stream))
 	s.mux.Handle("GET /", uiHandler())
 	return s
@@ -297,6 +298,30 @@ func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
 		n = 100
 	}
 	writeJSON(w, http.StatusOK, s.st.Audit(r.URL.Query().Get("subject"), n))
+}
+
+// try evaluates a flag for a made-up user without counting it, so the
+// panel can show what someone would get and why.
+func (s *Server) try(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Env  string    `json:"env"`
+		Flag string    `json:"flag"`
+		User flag.User `json:"user"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	snap, err := s.st.Snapshot(body.Env)
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	f := snap.Flags[body.Flag]
+	if f == nil {
+		writeError(w, http.StatusNotFound, "no flag "+body.Flag)
+		return
+	}
+	writeJSON(w, http.StatusOK, flag.Evaluate(f, body.Env, body.User, snap.Segments))
 }
 
 // stream tells the panel about every change.
