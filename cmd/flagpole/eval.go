@@ -19,6 +19,7 @@ import (
 func init() {
 	register(command{"eval", "say what a user gets from flags, and why", evalCmd})
 	register(command{"cleanup", "list flags that can come out of the code", cleanupCmd})
+	register(command{"keys", "print the SDK key of each environment", keysCmd})
 }
 
 // attrs collects -attr name=value; values that look like numbers or
@@ -175,4 +176,20 @@ func settled(f *flag.Flag) string {
 		return "everyone everywhere gets " + v
 	}
 	return ""
+}
+
+func keysCmd(args []string, stdout, stderr io.Writer) error {
+	fs := newFlags("keys", stderr, "")
+	data := fs.String("data", "flagpole-data", "data directory")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	st, err := openExisting(*data)
+	if err != nil {
+		return err
+	}
+	for _, e := range st.Envs() {
+		fmt.Fprintf(stdout, "%-10s %s\n", e.Key, e.SDKKey)
+	}
+	return nil
 }
