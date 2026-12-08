@@ -9,6 +9,7 @@
 
   const PAGES = {
     board: { render: boardPage },
+    flag: { render: flagPage, nav: "board" },
   };
 
   const state = { meta: null, envs: [], route: null, seq: 0, filter: "", tag: "", editing: false };
@@ -167,6 +168,113 @@
       toast(e.message, true);
       sw.disabled = false;
     }
+  }
+
+  /* ---------- one flag ---------- */
+  async function flagPage(route) {
+    const [envs, f] = await Promise.all([state.envs.length ? state.envs : api("/api/envs"), api("/api/flags/" + encodeURIComponent(route.key))]);
+    state.envs = envs;
+    const env = route.env && f.envs[route.env] ? route.env : (envs.find((e) => e.key === "prod") || envs[envs.length - 1]).key;
+    const c = f.envs[env];
+    const ro = readOnly() || f.archived;
+    const two = f.variants.length === 2;
+    const rolled = c.fallthrough.rollout && c.fallthrough.rollout.find((w) => w.variant === f.variants[1].name);
+    const share = c.fallthrough.variant ? (c.fallthrough.variant === f.variants[1].name ? 100000 : 0) : rolled ? rolled.weight : 0;
+    PAGES.flag.after = () => bindFlag(f, env);
+
+    const rules = (c.rules || []).map((r) => `<li><div><div class="if">If ${r.conditions.map(condText).join(" and ")}</div>
+        <div class="then">serve ${serveVisual(f, r.serve)}</div>${r.description ? `<div class="desc">${esc(r.description)}</div>` : ""}</div></li>`).join("");
+    const hours = f.hours[env] || [];
+    const peak = Math.max(1, ...hours.map((h) => h.total));
+    const cols = hours.map((h) => `<div class="col" title="${esc(when(h.start))}: ${num(h.total)}">${f.variants.map((v) => (h.variants[v.name] ? `<i class="${kind(f, v.name)}" data-h="${h.variants[v.name] / peak}"></i>` : "")).join("")}</div>`).join("");
+    const total = hours.reduce((a, h) => a + h.total, 0);
+    const history = f.history.map((e) => `<li><time>${esc(when(e.time))}</time><span><b class="who">${esc(e.actor)}</b>${esc(e.action)}</span><ul>${e.summary.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></li>`).join("");
+    const editable = { name: f.name, description: f.description, tags: f.tags || [], variants: f.variants, envs: f.envs };
+    return `<p class="crumbs"><a href="#/">Flags</a> / ${esc(f.key)}</p>
+      <div class="head"><div>
+        <div class="title"><h1>${esc(f.name || f.key)}</h1><code>${esc(f.key)}</code><span class="chip">${esc(f.kind)}</span>${f.archived ? '<span class="chip on">archived</span>' : ""}<span class="sub">version ${f.version} · changed ${esc(ago(f.updated))}</span></div>
+        ${f.description ? `<p class="sub">${esc(f.description)}</p>` : ""}
+        ${f.tags && f.tags.length ? `<div class="tags">${f.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
+        <div class="variants">${f.variants.map((v) => `<span class="variant"><i class="sw ${kind(f, v.name)}"></i><b>${esc(v.name)}</b><code>${esc(JSON.stringify(v.value))}</code></span>`).join("")}</div>
+      </div><div class="tools">${readOnly() ? "" : `<button type="button" class="btn" id="archive">${f.archived ? "Bring back" : "Archive"}</button>`}</div></div>
+      <nav class="envtabs">${envs.map((e) => `<a href="#/flags/${esc(f.key)}?env=${esc(e.key)}" class="${e.key === env ? "on" : ""}"><i class="dot${f.envs[e.key] && f.envs[e.key].on ? " on" : ""}"></i>${esc(e.name)}</a>`).join("")}</nav>
+      <div class="env">
+        <div>
+          <section class="panel">
+            <div class="state"><button type="button" class="switch" id="onoff" role="switch" aria-checked="${c.on}" ${ro ? "disabled" : ""} aria-label="On in ${esc(env)}"></button>
+              <span>${c.on ? `<b>On</b> in ${esc(env)}: the rules below decide.` : `<b>Off</b> in ${esc(env)}: everyone gets <b>${esc(c.off)}</b>.`}</span></div>
+            <ol class="rules">${rules}<li class="fall"><div><div class="if">${rules ? "Everyone else" : "Everyone"}</div><div class="then">serve ${serveVisual(f, c.fallthrough)}</div></div></li></ol>
+            ${two && !ro ? `<div class="slider"><span>Roll <b>${esc(f.variants[1].name)}</b> out to</span><input type="range" id="share" min="0" max="100" step="1" value="${Math.round(share / 1000)}"><output id="share-out">${Math.round(share / 1000)}%</output><button type="button" class="btn" id="share-save" disabled>Save</button></div>` : ""}
+          </section>
+          <section class="panel"><h2>Served in the last 24 hours</h2><p class="sub">${num(total)} evaluations in ${esc(env)}</p>
+            <div class="usage">${cols}</div><div class="axis"><span>${hours.length ? esc(when(hours[0].start)) : ""}</span><span>now</span></div>
+            <div class="legend">${f.variants.map((v) => `<span><i class="sw ${kind(f, v.name)}"></i>${esc(v.name)}</span>`).join("")}</div></section>
+          <section class="panel json"><h2>Edit as JSON</h2><textarea id="json" spellcheck="false" ${ro ? "readonly" : ""} aria-label="The flag as JSON">${esc(JSON.stringify(editable, null, 2))}</textarea>
+            ${ro ? "" : `<div class="acts"><button type="button" class="btn go" id="json-save">Save version ${f.version + 1}</button><span class="sub" id="json-msg">Rules, rollouts and variants for every environment.</span></div>`}</section>
+        </div>
+        <div>
+          <section class="panel try"><h2>Try it</h2>
+            <label for="try-key">User key</label><input id="try-key" value="u-1042">
+            <label for="try-attrs">Attributes</label><textarea id="try-attrs" spellcheck="false">{"plan": "pro", "email": "someone@mail.example", "country": "TR", "app_version": "4.3.0"}</textarea>
+            <button type="button" class="btn" id="try-go">Evaluate in ${esc(env)}</button><div class="out" id="try-out"></div></section>
+          <section class="panel"><h2>History</h2><ul class="log">${history || '<li class="empty">No changes.</li>'}</ul></section>
+        </div>
+      </div>`;
+  }
+  function bindFlag(f, env) {
+    const save = async (edit, msg) => {
+      const body = { version: f.version, flag: { name: f.name, description: f.description, tags: f.tags || [], variants: f.variants, envs: f.envs } };
+      edit(body.flag);
+      await api("/api/flags/" + encodeURIComponent(f.key), "PUT", body);
+      toast(msg);
+      state.editing = false;
+      render(true);
+    };
+    const onoff = $("#onoff");
+    if (onoff) onoff.addEventListener("click", async () => {
+      try {
+        await api(`/api/flags/${encodeURIComponent(f.key)}/toggle`, "POST", { env, on: !f.envs[env].on });
+        toast(`turned ${f.envs[env].on ? "off" : "on"} in ${env}`);
+        render(true);
+      } catch (e) { toast(e.message, true); }
+    });
+    const range = $("#share");
+    if (range) {
+      range.addEventListener("input", () => { $("#share-out").textContent = range.value + "%"; $("#share-save").disabled = false; state.editing = true; });
+      $("#share-save").addEventListener("click", () => {
+        const w = Number(range.value) * 1000;
+        const [a, b] = f.variants.map((v) => v.name);
+        save((fl) => {
+          fl.envs[env].fallthrough = w === 0 ? { variant: a } : w === 100000 ? { variant: b } : { rollout: [{ variant: b, weight: w }, { variant: a, weight: 100000 - w }], by: fl.envs[env].fallthrough.by };
+        }, `${b} rolled out to ${range.value}% in ${env}`).catch((e) => toast(e.message, true));
+      });
+    }
+    const json = $("#json");
+    if (json) json.addEventListener("input", () => { state.editing = true; });
+    const js = $("#json-save");
+    if (js) js.addEventListener("click", () => {
+      let edited;
+      try { edited = JSON.parse(json.value); } catch (e) { $("#json-msg").textContent = "Not JSON: " + e.message; $("#json-msg").className = "err"; return; }
+      save((fl) => Object.assign(fl, edited), "saved").catch((e) => { $("#json-msg").textContent = e.message; $("#json-msg").className = "err"; });
+    });
+    const arch = $("#archive");
+    if (arch) arch.addEventListener("click", async () => {
+      try {
+        await api(`/api/flags/${encodeURIComponent(f.key)}/archive`, "POST", { archived: !f.archived });
+        toast(f.archived ? "brought back" : "archived");
+        render(true);
+      } catch (e) { toast(e.message, true); }
+    });
+    $("#try-go").addEventListener("click", async () => {
+      const out = $("#try-out");
+      let attrs;
+      try { attrs = JSON.parse($("#try-attrs").value || "{}"); } catch (e) { out.innerHTML = `<span class="err">Attributes are not JSON.</span>`; return; }
+      try {
+        const r = await api("/api/try", "POST", { env, flag: f.key, user: { key: $("#try-key").value, attrs } });
+        const why = r.reason === "rule" ? `rule ${esc(r.rule)}` : esc(r.reason.replace("_", " "));
+        out.innerHTML = `<span class="variant"><i class="sw ${kind(f, r.variant)}"></i><b>${esc(r.variant)}</b><code>${esc(JSON.stringify(r.value))}</code></span><p>because of ${why}${r.bucket >= 0 ? `, at ${pct(r.bucket)} of the rollout` : ""}.</p>`;
+      } catch (e) { out.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    });
   }
 
   /* ---------- start ---------- */
