@@ -185,6 +185,34 @@ func TestSubscribe(t *testing.T) {
 	stop()
 }
 
+func TestDescribe(t *testing.T) {
+	a := boolFlag("x")
+	a.Envs = map[string]*flag.Config{"prod": {Off: "off", Fallthrough: flag.Serve{Variant: "off"}, Rules: []flag.Rule{
+		{ID: "one", Conditions: []flag.Condition{{Attr: "plan", Op: "is", Values: []string{"pro"}}}, Serve: flag.Serve{Variant: "on"}},
+		{ID: "two", Conditions: []flag.Condition{{Attr: "country", Op: "in", Values: []string{"TR"}}}, Serve: flag.Serve{Variant: "on"}},
+		{ID: "three", Conditions: []flag.Condition{{Op: "in_segment", Values: []string{"beta"}}}, Serve: flag.Serve{Variant: "on"}},
+	}}}
+	b := clone(a)
+	b.Name, b.Tags, b.Archived = "X", []string{"ui"}, true
+	b.Variants[1].Value = json.RawMessage("true ")
+	b.Variants = append(b.Variants, flag.Variant{Name: "maybe", Value: json.RawMessage("false")})
+	c := b.Envs["prod"]
+	c.On, c.Off = true, "on"
+	c.Rules = []flag.Rule{c.Rules[1], c.Rules[0]}
+	c.Rules[0].Conditions[0].Negate = true
+	c.Rules[1].Serve = flag.Serve{Rollout: []flag.Weight{{Variant: "on", Weight: 50000}, {Variant: "off", Weight: 50000}}, By: "org"}
+	got := strings.Join(Describe(a, b), "|")
+	for _, want := range []string{`renamed to "X"`, "archived", "tags now ui", "variant on now true ", "variant maybe added", "prod: turned on", "prod: off now serves on",
+		"prod: rule two now matches country not in TR", "prod: rule one on -> on 50% / off 50% by org", "prod: rule three removed", "prod: rules reordered"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %s", want, got)
+		}
+	}
+	if d := Describe(a, a); len(d) != 0 {
+		t.Errorf("%v", d)
+	}
+}
+
 func TestOpenErrors(t *testing.T) {
 	if _, err := Open("", nil); err == nil {
 		t.Fatal("no environments")
