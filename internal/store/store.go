@@ -370,6 +370,36 @@ func (s *Store) PutSegment(seg *flag.Segment, version int, actor string) (*flag.
 	return clone(next), nil
 }
 
+// Snapshot is everything an SDK needs to evaluate flags for one
+// environment on its own.
+type Snapshot struct {
+	Env      string                   `json:"env"`
+	Version  int                      `json:"version"`
+	Flags    map[string]*flag.Flag    `json:"flags"`
+	Segments map[string]*flag.Segment `json:"segments"`
+}
+
+// Snapshot returns the flags as one environment sees them: only that
+// environment's configuration is kept.
+func (s *Store) Snapshot(env string) (Snapshot, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	found := false
+	for _, e := range s.st.Envs {
+		found = found || e.Key == env
+	}
+	if !found {
+		return Snapshot{}, ErrNotFound
+	}
+	snap := Snapshot{Env: env, Version: s.st.Version, Flags: map[string]*flag.Flag{}, Segments: clone(s.st.Segments)}
+	for k, f := range s.st.Flags {
+		c := clone(f)
+		c.Envs = map[string]*flag.Config{env: c.Envs[env]}
+		snap.Flags[k] = c
+	}
+	return snap, nil
+}
+
 // Evaluate decides flags for a user in an environment and counts the
 // results. With no keys it evaluates every flag that is not archived.
 func (s *Store) Evaluate(env string, u flag.User, keys []string) (map[string]flag.Result, error) {
