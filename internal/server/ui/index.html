@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flagpole</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#/"><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M4 2v20"/><path class="cloth" d="M5 3h11l-3 4 3 4H5z"/></svg>flagpole</a>
+  <nav class="nav" aria-label="Pages">
+    <a href="#/" data-page="board">Flags</a>
+    <a href="#/segments" data-page="segments">Segments</a>
+    <a href="#/history" data-page="history">History</a>
+    <a href="#/sdk" data-page="sdk">SDK</a>
+  </nav>
+  <label class="who">you are <input id="actor" type="text" maxlength="64" spellcheck="false" aria-label="Your name, for the history"></label>
+</header>
+<p class="toast" id="toast" hidden></p>
+<main id="page" class="page" tabindex="-1"></main>
+<footer class="foot" id="foot"></footer>
+<script src="app.js"></script>
+</body>
+</html>
