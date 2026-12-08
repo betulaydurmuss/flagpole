@@ -6,6 +6,7 @@ package demo
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"time"
 
@@ -158,7 +159,48 @@ func Load(st *store.Store, now time.Time, seed uint64) error {
 			return fmt.Errorf("demo step %d: %w", i, err)
 		}
 	}
+	usage(st, now, seed)
 	return nil
+}
+
+// usage fills a day of evaluation counts that follow the shop's traffic:
+// quiet at night, busy in the evening.
+func usage(st *store.Store, now time.Time, seed uint64) {
+	rng := rand.New(rand.NewPCG(seed, seed^0xf1a9)) //nolint:gosec // invented counts
+	busy := map[string]float64{"new-checkout": 900, "search-ranker": 2600, "dark-mode": 1800, "max-upload-mb": 140, "pricing-page": 320, "mobile-sync": 700, "recommendations-v2": 1200, "holiday-banner": 1500}
+	snaps := map[string]store.Snapshot{}
+	for _, env := range Envs {
+		snaps[env], _ = st.Snapshot(env)
+	}
+	for h := 23; h >= 0; h-- {
+		hour := now.Add(-time.Duration(h) * time.Hour)
+		local := float64(hour.Hour())
+		wave := 0.35 + 0.65*math.Pow(math.Sin((local-4)/24*math.Pi), 2)
+		for key, base := range busy {
+			for _, env := range Envs {
+				scale := map[string]float64{"dev": 0.02, "staging": 0.08, "prod": 1}[env]
+				n := int(base * scale * wave * (0.85 + rng.Float64()*0.3))
+				f := snaps[env].Flags[key]
+				if f == nil || n == 0 {
+					continue
+				}
+				// Evaluate a sample of users and share the hour's count out
+				// the way they fell, so a day of traffic takes no time.
+				const sample = 40
+				for i := range sample {
+					u := flag.User{Key: fmt.Sprintf("u-%d", 1000+rng.IntN(9000)), Attrs: user(rng)}
+					r := flag.Evaluate(f, env, u, snaps[env].Segments)
+					share := n / sample
+					if i < n%sample {
+						share++
+					}
+					if share > 0 {
+						st.Usage().Count(key, env, r.Variant, hour, share)
+					}
+				}
+			}
+		}
+	}
 }
 
 func user(rng *rand.Rand) map[string]any {
