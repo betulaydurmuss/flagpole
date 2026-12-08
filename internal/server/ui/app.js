@@ -11,6 +11,7 @@
     board: { render: boardPage },
     flag: { render: flagPage, nav: "board" },
     segments: { render: segmentsPage },
+    history: { render: historyPage },
   };
 
   const state = { meta: null, envs: [], route: null, seq: 0, filter: "", tag: "", editing: false };
@@ -303,6 +304,14 @@
         <h2>Also anyone whose</h2>${s.rules && s.rules.length ? `<ul class="rules">${s.rules.map((r) => `<li><div class="if">${r.map(condText).join(" and ")}</div></li>`).join("")}</ul>` : '<p class="sub">no rules</p>'}
         <p class="sub">version ${s.version} · changed ${esc(ago(s.updated))}</p></section>`).join("");
     return `<div class="head"><div><h1>Segments</h1><p class="sub">Groups of users that rules can name.</p></div></div><div class="cards">${cards || '<p class="empty">No segments yet.</p>'}</div>`;
+  }
+
+  /* ---------- history ---------- */
+  async function historyPage() {
+    const log = await api("/api/audit?n=300");
+    const rows = log.map((e) => `<li><time>${esc(when(e.time))}</time><span><b class="who">${esc(e.actor)}</b>${esc(e.action)}</span>
+      <div>${e.flag ? `<a class="subject" href="#/flags/${esc(e.flag)}">${esc(e.flag)}</a>` : `<span class="subject">segment ${esc(e.segment)}</span>`}<ul>${e.summary.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div></li>`).join("");
+    return `<div class="head"><div><h1>History</h1><p class="sub">Every change, newest first.</p></div></div><section class="panel"><ul class="log">${rows || '<li class="empty">Nothing yet.</li>'}</ul></section>`;
   }
 
   /* ---------- start ---------- */
