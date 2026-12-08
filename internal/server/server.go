@@ -75,6 +75,8 @@ func New(opt Options) *Server {
 	s.mux.Handle("PUT /api/flags/{key}", s.guard(s.action(s.update)))
 	s.mux.Handle("POST /api/flags/{key}/toggle", s.guard(s.action(s.toggle)))
 	s.mux.Handle("POST /api/flags/{key}/archive", s.guard(s.action(s.archive)))
+	s.mux.Handle("GET /api/segments", s.guard(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, s.st.Segments()) }))
+	s.mux.Handle("PUT /api/segments/{key}", s.guard(s.action(s.putSegment)))
 	s.mux.Handle("GET /api/stream", s.guard(s.stream))
 	s.mux.Handle("GET /", uiHandler())
 	return s
@@ -263,6 +265,23 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request) {
 		f.Archived = body.Archived
 		return nil
 	})
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, got)
+}
+
+func (s *Server) putSegment(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Segment flag.Segment `json:"segment"`
+		Version int          `json:"version"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	body.Segment.Key = r.PathValue("key")
+	got, err := s.st.PutSegment(&body.Segment, body.Version, actor(r))
 	if err != nil {
 		storeError(w, err)
 		return
