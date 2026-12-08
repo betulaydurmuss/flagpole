@@ -309,6 +309,18 @@ func (s *Store) UpdateFlag(key string, version int, actor string, edit func(*fla
 	return clone(next), nil
 }
 
+// Toggle turns a flag on or off in one environment.
+func (s *Store) Toggle(key, env string, on bool, actor string) (*flag.Flag, error) {
+	return s.UpdateFlag(key, 0, actor, func(f *flag.Flag) error {
+		c := f.Envs[env]
+		if c == nil {
+			return fmt.Errorf("environment %q: %w", env, ErrNotFound)
+		}
+		c.On = on
+		return nil
+	})
+}
+
 // Evaluate decides flags for a user in an environment and counts the
 // results. With no keys it evaluates every flag that is not archived.
 func (s *Store) Evaluate(env string, u flag.User, keys []string) (map[string]flag.Result, error) {
