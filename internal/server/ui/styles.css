@@ -13,7 +13,7 @@
   --off: #c9cbcf;
   --warn: #b25b13;
   --bad: #c43d32;
-  --v0: #2f9e5b; --v1: #9aa1ab; --v2: #4a76b8; --v3: #c28a2c; --v4: #8a5cad; --v5: #3a9aa3;
+  --v0: #a3a8b0; --v1: #2f9e5b; --v2: #4a76b8; --v3: #c28a2c; --v4: #8a5cad; --v5: #3a9aa3;
   --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
@@ -32,7 +32,7 @@
     --off: #4a4e55;
     --warn: #e0954f;
     --bad: #ef6c61;
-    --v0: #4cc27b; --v1: #7d848e; --v2: #7aa3e0; --v3: #ddb056; --v4: #b48ad3; --v5: #67c1c9;
+    --v0: #6f7680; --v1: #4cc27b; --v2: #7aa3e0; --v3: #ddb056; --v4: #b48ad3; --v5: #67c1c9;
     color-scheme: dark;
   }
 }
