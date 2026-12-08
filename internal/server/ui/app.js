@@ -12,6 +12,7 @@
     flag: { render: flagPage, nav: "board" },
     segments: { render: segmentsPage },
     history: { render: historyPage },
+    sdk: { render: sdkPage },
   };
 
   const state = { meta: null, envs: [], route: null, seq: 0, filter: "", tag: "", editing: false };
@@ -312,6 +313,28 @@
     const rows = log.map((e) => `<li><time>${esc(when(e.time))}</time><span><b class="who">${esc(e.actor)}</b>${esc(e.action)}</span>
       <div>${e.flag ? `<a class="subject" href="#/flags/${esc(e.flag)}">${esc(e.flag)}</a>` : `<span class="subject">segment ${esc(e.segment)}</span>`}<ul>${e.summary.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div></li>`).join("");
     return `<div class="head"><div><h1>History</h1><p class="sub">Every change, newest first.</p></div></div><section class="panel"><ul class="log">${rows || '<li class="empty">Nothing yet.</li>'}</ul></section>`;
+  }
+
+  /* ---------- sdk ---------- */
+  async function sdkPage() {
+    const envs = await api("/api/envs");
+    const base = location.origin;
+    const prod = envs.find((e) => e.key === "prod") || envs[0];
+    return `<div class="head"><div><h1>SDK</h1><p class="sub">Each environment has its own key. It can read and evaluate flags, never change them.</p></div></div>
+      <table class="keys"><thead><tr><th>Environment</th><th>SDK key</th></tr></thead><tbody>${envs.map((e) => `<tr><td>${esc(e.name)}</td><td><code>${esc(e.sdk_key)}</code></td></tr>`).join("")}</tbody></table>
+      <h2>Go</h2><pre class="snip">c, err := client.New(ctx, "${esc(base)}", os.Getenv("FLAGPOLE_SDK_KEY"))
+if err != nil {
+	return err
+}
+defer c.Close()
+
+user := client.User{Key: userID, Attrs: map[string]any{"plan": "pro"}}
+if c.Bool("new-checkout", user, false) {
+	// the new checkout
+}</pre>
+      <h2>Anything else</h2><pre class="snip">curl -s ${esc(base)}/sdk/v1/evaluate \\
+  -H "Authorization: Bearer ${esc(prod ? prod.sdk_key : "")}" \\
+  -d '{"user": {"key": "u-1042", "attrs": {"plan": "pro"}}}'</pre>`;
   }
 
   /* ---------- start ---------- */
