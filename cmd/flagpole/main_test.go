@@ -89,6 +89,25 @@ func TestCleanupKeys(t *testing.T) {
 	}
 }
 
+func TestSettled(t *testing.T) {
+	f := &flag.Flag{Envs: map[string]*flag.Config{
+		"a": {On: true, Off: "off", Fallthrough: flag.Serve{Variant: "on"}},
+		"b": {On: true, Off: "off", Fallthrough: flag.Serve{Variant: "on"}},
+	}}
+	if settled(f) != "everyone everywhere gets on" {
+		t.Fatal(settled(f))
+	}
+	f.Envs["b"].Rules = []flag.Rule{{ID: "r"}}
+	if settled(f) != "" {
+		t.Fatal("rules still decide")
+	}
+	f.Envs["b"].Rules = nil
+	f.Envs["b"].On = false
+	if settled(f) != "" {
+		t.Fatal("on in one, off in another")
+	}
+}
+
 func TestListen(t *testing.T) {
 	if err := checkListen("127.0.0.1:1", false); err != nil {
 		t.Fatal(err)
