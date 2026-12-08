@@ -321,6 +321,55 @@ func (s *Store) Toggle(key, env string, on bool, actor string) (*flag.Flag, erro
 	})
 }
 
+// PutSegment creates or replaces a segment. version 0 creates; otherwise
+// it must match the current version.
+func (s *Store) PutSegment(seg *flag.Segment, version int, actor string) (*flag.Segment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !flag.ValidKey(seg.Key) {
+		return nil, fmt.Errorf("segment key %q: not a valid key", seg.Key)
+	}
+	cur := s.st.Segments[seg.Key]
+	switch {
+	case cur == nil && version != 0:
+		return nil, ErrNotFound
+	case cur != nil && version == 0:
+		return nil, ErrExists
+	case cur != nil && version != cur.Version:
+		return nil, ErrConflict
+	}
+	next := clone(seg)
+	probe := map[string]*flag.Segment{}
+	for k, v := range s.st.Segments {
+		probe[k] = v
+	}
+	probe[next.Key] = next
+	for _, rule := range next.Rules {
+		for _, c := range rule {
+			f := flag.Flag{Key: "probe", Kind: flag.Bool, Variants: []flag.Variant{{Name: "a", Value: json.RawMessage("true")}, {Name: "b", Value: json.RawMessage("false")}},
+				Envs: map[string]*flag.Config{"x": {Off: "a", Fallthrough: flag.Serve{Variant: "a"}, Rules: []flag.Rule{{ID: "r", Conditions: []flag.Condition{c}, Serve: flag.Serve{Variant: "a"}}}}}}
+			if err := f.Validate([]string{"x"}, probe); err != nil {
+				return nil, fmt.Errorf("segment %s: %w", next.Key, err)
+			}
+		}
+	}
+	next.Version = 1
+	summary := []string{"created"}
+	if cur != nil {
+		next.Version = cur.Version + 1
+		summary = []string{fmt.Sprintf("now %d listed, %d left out and %d rules", len(next.Included), len(next.Excluded), len(next.Rules))}
+	}
+	next.Updated = s.now().UTC()
+	s.st.Segments[next.Key] = next
+	s.st.Version++
+	if err := s.save(); err != nil {
+		return nil, err
+	}
+	s.record(Entry{Actor: actor, Action: "segment", Segment: next.Key, Summary: summary, After: raw(next)})
+	s.publish(Change{Version: s.st.Version, Kind: "segment", Key: next.Key})
+	return clone(next), nil
+}
+
 // Evaluate decides flags for a user in an environment and counts the
 // results. With no keys it evaluates every flag that is not archived.
 func (s *Store) Evaluate(env string, u flag.User, keys []string) (map[string]flag.Result, error) {
