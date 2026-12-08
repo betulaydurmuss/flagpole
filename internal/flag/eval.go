@@ -169,6 +169,14 @@ func (c Condition) Match(u User, segments map[string]*Segment) bool {
 }
 
 func (c Condition) match(u User, segments map[string]*Segment) bool {
+	if c.Op == "in_segment" {
+		for _, key := range c.Values {
+			if s := segments[key]; s != nil && s.Contains(u, segments) {
+				return true
+			}
+		}
+		return false
+	}
 	have, ok := u.values(c.Attr)
 	if c.Op == "exists" {
 		return ok
@@ -270,4 +278,48 @@ func compareVersions(a, b [3]int) int {
 		}
 	}
 	return 0
+}
+
+// maxDepth stops segments that refer to each other from looping.
+const maxDepth = 8
+
+// Contains tells whether a user is in the segment.
+func (s *Segment) Contains(u User, segments map[string]*Segment) bool {
+	return s.contains(u, segments, 0)
+}
+
+func (s *Segment) contains(u User, segments map[string]*Segment, depth int) bool {
+	if depth > maxDepth || contains(s.Excluded, u.Key) {
+		return false
+	}
+	if contains(s.Included, u.Key) {
+		return true
+	}
+	for _, rule := range s.Rules {
+		all := len(rule) > 0
+		for _, c := range rule {
+			var ok bool
+			if c.Op == "in_segment" {
+				for _, key := range c.Values {
+					if inner := segments[key]; inner != nil && inner != s && inner.contains(u, segments, depth+1) {
+						ok = true
+						break
+					}
+				}
+				if c.Negate {
+					ok = !ok
+				}
+			} else {
+				ok = c.Match(u, segments)
+			}
+			if !ok {
+				all = false
+				break
+			}
+		}
+		if all {
+			return true
+		}
+	}
+	return false
 }
