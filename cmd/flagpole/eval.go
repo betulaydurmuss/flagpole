@@ -18,6 +18,7 @@ import (
 
 func init() {
 	register(command{"eval", "say what a user gets from flags, and why", evalCmd})
+	register(command{"cleanup", "list flags that can come out of the code", cleanupCmd})
 }
 
 // attrs collects -attr name=value; values that look like numbers or
@@ -116,4 +117,62 @@ func evalCmd(args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.Flag, r.Variant, r.Value, why)
 	}
 	return tw.Flush()
+}
+
+// cleanupCmd lists flags whose job is done: every environment serves the
+// same single variant to everyone, or the flag is off everywhere, or it is
+// archived. The code that reads them can be simplified.
+func cleanupCmd(args []string, stdout, stderr io.Writer) error {
+	fs := newFlags("cleanup", stderr, "")
+	data := fs.String("data", "flagpole-data", "data directory")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	st, err := openExisting(*data)
+	if err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	n := 0
+	for _, f := range st.Flags() {
+		if why := settled(f); why != "" {
+			fmt.Fprintf(tw, "%s\t%s\n", f.Key, why)
+			n++
+		}
+	}
+	_ = tw.Flush()
+	if n == 0 {
+		fmt.Fprintln(stdout, "every flag still decides something")
+	}
+	return nil
+}
+
+// settled says why a flag no longer decides anything, or "".
+func settled(f *flag.Flag) string {
+	if f.Archived {
+		return "archived"
+	}
+	served := map[string]bool{}
+	allOff := true
+	for _, c := range f.Envs {
+		if !c.On {
+			served[c.Off] = true
+			continue
+		}
+		allOff = false
+		if len(c.Rules) > 0 || c.Fallthrough.Variant == "" {
+			return ""
+		}
+		served[c.Fallthrough.Variant] = true
+	}
+	if len(served) != 1 {
+		return ""
+	}
+	for v := range served {
+		if allOff {
+			return "off everywhere, serving " + v
+		}
+		return "everyone everywhere gets " + v
+	}
+	return ""
 }
