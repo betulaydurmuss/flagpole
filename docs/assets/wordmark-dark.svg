@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="96" viewBox="0 0 460 96">
+  <path d="M22 14v70" stroke="#e6e7e9" stroke-width="5" stroke-linecap="round"/>
+  <path d="M25 17h44l-11 14 11 14H25z" fill="#4cc27b"/>
+  <text x="86" y="62" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="48" font-weight="600" fill="#e6e7e9">flagpole</text>
+  <text x="88" y="86" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" letter-spacing="0.4" fill="#80858e">feature flags with rules, rollouts and a memory</text>
+</svg>
